@@ -8,7 +8,7 @@
   const nameFor=room=>fictionalNames[room]||'甄有緣';
   const rooms = ['401','402','403','404','405','406','407','501','502','503','504','505','506','507','508'];
   const tenants = rooms.map((room, i) => ({
-    rentSubsidy:i%2?'有':'無',cohabitantIdentity:i===0?'學生':'',cohabitant:i===0?'何睦睦':'',cohabitantPhone:i===0?'0900000098':'',cohabitantAddress:i===0?'桃園市龜山區測試用虛構路1號（非真實地址）':'',cohabitantId:i===0?'DEMO-COHABITANT-INVALID':'',cohabitantBirthDate:i===0?'2000-02-29':'',
+    dueDay:'10',rentSubsidy:i%2?'有':'無',cohabitantIdentity:i===0?'學生':'',cohabitant:i===0?'何睦睦':'',cohabitantPhone:i===0?'0900000098':'',cohabitantAddress:i===0?'桃園市龜山區測試用虛構路1號（非真實地址）':'',cohabitantId:i===0?'DEMO-COHABITANT-INVALID':'',cohabitantBirthDate:i===0?'2000-02-29':'',
     registeredAddress:'示範市範例區虛構路 1 號',nationalId:'DEMO-INVALID',birthDate:'2000-01-01',guarantorName:'包安心',guarantorAddress:'示範地址（非真實）',guarantorId:'DEMO-INVALID',guarantorBirthDate:'1970-01-01',guarantorPhone:'0900000099',vacant:false,version:'demo-'+room,contractKind:i%2?'新約':'續約',emergencyContacts:i===0?[{name:'郝照應',phone:'0900000001'},{name:'常聯絡',phone:'0900000002'}]:[],room, roomType: i === 14 ? '' : i % 2 === 0 ? '套房' : '雅房', name: nameFor(room),
     phone: '09000000' + String(i).padStart(2, '0'),
     rent: room === '506' ? 0 : 5800 + (i % 4) * 200,
@@ -24,7 +24,7 @@
   if(numbers){
     if(numbers.version!==1||numbers.source!=='production-numbers'||numbers.personalData!=='synthetic')throw Error('數值快照格式不正確。');
     const fake=tenants.map(t=>({...t}));
-    const replacements=numbers.tenants.map((n,i)=>{const t=fake.find(t=>t.room===n.room)||fake[i%fake.length];return {...t,room:n.room,version:'demo-'+n.room,name:n.vacant?'':nameFor(n.room),rent:n.rent,vacant:n.vacant,roomType:n.roomType??t.roomType,initialMeterReading:null,initialReading:null,phone:n.vacant?'':t.phone};});
+    const replacements=numbers.tenants.map((n,i)=>{const t=fake.find(t=>t.room===n.room)||fake[i%fake.length];return {...t,room:n.room,version:'demo-'+n.room,name:n.vacant?'':nameFor(n.room),rent:n.rent,dueDay:String(n.dueDay||10),vacant:n.vacant,roomType:n.roomType??t.roomType,initialMeterReading:null,initialReading:null,phone:n.vacant?'':t.phone};});
     tenants.splice(0,tenants.length,...replacements);rooms.splice(0,rooms.length,...replacements.map(t=>t.room));
   }
   function numericalAccounts(year,month){

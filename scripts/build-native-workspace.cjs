@@ -136,13 +136,13 @@ for (const [kind, file] of [['tenant','google-tenants.html'], ['billing','google
     root=root.replace('return {contractKindDraft,', `const allTenantFields=Object.fromEntries([...basicFields,...extraFields,...guarantorFields,noteField].map(f=>[f.key,f]));
     const fields=keys=>keys.map(k=>allTenantFields[k]);
     const summaryBasic=fields(['name','registeredAddress','phone','identity','nationalId','birthDate','roomType','rentSubsidy']).map(field=>({...field,title:({name:'姓名',nationalId:'身分證號',birthDate:'生日'})[field.key]||field.title}));
-    const formLeaseFields=fields(['contractKind','startDate','endDate','rent','signingDate','initialReading','defaultTransferLastFive']);
+    const formLeaseFields=fields(['contractKind','startDate','endDate','rent','dueDay','signingDate','initialReading','defaultTransferLastFive']);
     const formLeftGroups=[{title:'基本與租約資料',fields:fields(['name','phone','identity','roomType','rentSubsidy'])},{title:'租約與繳費設定',fields:formLeaseFields}];
     const privateFields=fields(['registeredAddress','nationalId','birthDate']);
     const formRightGroups=[{title:'同居人資料',fields:fields(['cohabitant','cohabitantPhone','cohabitantIdentity','cohabitantId','cohabitantAddress','cohabitantBirthDate'])},{title:'連帶保證人（丙方）',fields:fields(['guarantorName','guarantorPhone','guarantorId','guarantorBirthDate','guarantorAddress'])},{title:'管理備註',fields:fields(['notes'])},{title:'房間補充資料',fields:fields(['introduction'])}];
     const detailAccounts=computed(()=>(props.accounts||[]).filter(a=>a.room===activeTenant.value?.room));const summaryGroups=computed(()=>[]);
     const summaryValue=value=>value===null||value===undefined||value===''?'尚未填寫':String(value);
-    watch([moveInPreview,checkoutConfirm,editingTenant,expandedDetail],async()=>{await Vue.nextTick();const dialog=document.querySelector('.tenant-dialog[open]');if(dialog)dialog.scrollTop=0;});
+    watch([duePreview,moveInPreview,checkoutConfirm,editingTenant,expandedDetail],async()=>{await Vue.nextTick();const dialog=document.querySelector('.tenant-dialog[open]');if(dialog)dialog.scrollTop=0;});
     function previousTenant(direction){const index=tenants.value.findIndex(t=>t.room===selectedRoom.value),next=tenants.value[index+direction];if(next)selectRoom(next.room);}
     return {expandedDetail,toggleDetail,readonlyInline:props.readonlyInline,allTenantFields,summaryBasic,formLeaseFields,formLeftGroups,privateFields,formRightGroups,detailAccounts,detailTab,editingTenant,summaryGroups,summaryValue,previousTenant,contractKindDraft,`);
   }
