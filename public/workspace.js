@@ -86,7 +86,18 @@
               (t.rent !== null && t.rent !== undefined && (typeof t.rent !== 'number' || !Number.isFinite(t.rent) || t.rent < 0))) throw Error('房號或租金格式不正確。');
           rooms.add(String(t.room));
         }
-        tenants.value = records.map(t => ({ ...t, ...(t.occupancy||{}), room: String(t.room) }));
+        const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+        const validDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
+        tenants.value = records.map(t => {
+          const occupancy=t.occupancy,card={...t,...(occupancy||{}),room:String(t.room)};
+          // The saved effective lease dates are current; occupancy snapshots may predate a renewal.
+          // Keep current occupant/rent and future leases separate; never rewrite billing snapshots.
+          if(occupancy&&!t.vacant&&!occupancy.vacant&&typeof t.name==='string'&&t.name.trim()&&t.name===occupancy.name&&
+              validDate(t.startDate)&&validDate(t.endDate)&&t.startDate<=today&&t.endDate>=t.startDate){
+            card.startDate=t.startDate;card.endDate=t.endDate;
+          }
+          return card;
+        });
         loaded.value = true;
       }
       async function loadOverview() {
