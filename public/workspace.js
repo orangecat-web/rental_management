@@ -1,6 +1,6 @@
 /** One workspace, one data source. No live records or photographs enter localStorage. */
 (() => {
-  const { createApp, ref, computed, watch, onMounted, nextTick } = Vue;
+  const { createApp, ref, computed, watch, onMounted, onBeforeUnmount, nextTick } = Vue;
   async function start(){if(!await RentalAccess.ready)return;
   const tenantApi = RentalTransport('tenant');
   const app = createApp({
@@ -21,7 +21,7 @@
       const billingStartView=ref('accounts');const reportSection=ref('rent');function openReport(section){reportSection.value=section;navigate('reports');}
       const tenantDialog=ref(null),billingEditor=ref(null),expenseEditor=ref(null);let returnFocus=null;
       async function toggleSettings(){if(propertyBusy.value||roomLoading.value||editorBusy.value)return;propertyOpen.value=!propertyOpen.value;if(propertyOpen.value){await nextTick();document.querySelector('.property-editor')?.scrollIntoView({block:'start',behavior:'instant'});}}
-      function closeTenant(){if(editorBusy.value){navigationMessage.value='請先儲存或還原修改，再關閉房客資料。';return;}if(typeof tenantDialog.value?.close==='function')tenantDialog.value.close();else tenantDialog.value?.removeAttribute('open');page.value='rooms';selectedRoom.value='';const url=new URL(location.href);url.searchParams.set('view','rooms');history.replaceState(null,'',url.pathname+url.search);nextTick(()=>returnFocus?.focus());}
+      function closeTenant(){if(editorBusy.value){navigationMessage.value='請先儲存或還原修改，再關閉房客資料。';return;}if(typeof tenantDialog.value?.close==='function')tenantDialog.value.close();else tenantDialog.value?.removeAttribute('open');page.value='rooms';selectedRoom.value='';refreshForDateChange();const url=new URL(location.href);url.searchParams.set('view','rooms');history.replaceState(null,'',url.pathname+url.search);nextTick(()=>returnFocus?.focus());}
       async function openMeters(){billingStartView.value='meters';navigate('accounts','','meters');await nextTick();if(billingEditor.value&&!editorBusy.value)billingEditor.value.changeBillingView('meters');}
       async function openExpense(){navigate('expenses');await nextTick();expenseEditor.value?.queueCreate();}
 
@@ -49,6 +49,7 @@
       async function reviewRooms(){if(!RentalAccess.canWrite||propertyBusy.value)return;propertyBusy.value=true;try{const r=await propertyRpc('confirmRoomSetup',1,roomSetup.value.version);if(r.step!==2)throw Error('確認回應不正確');roomStep.value=2;}catch(e){roomMessage.value='確認失敗：'+e.message;}finally{propertyBusy.value=false;}}
       async function confirmRooms(){if(!RentalAccess.canWrite||propertyBusy.value||roomStep.value!==2)return;propertyBusy.value=true;try{const r=await propertyRpc('confirmRoomSetup',2,roomSetup.value.version);if(!r.confirmed)throw Error('確認結果不符');await loadRoomSetup();propertyEpoch.value++;roomMessage.value='房間已全部建齊，已啟用後續功能。';}catch(e){roomMessage.value='結果待核對：'+e.message;}finally{propertyBusy.value=false;}}
       function leaseReminder(room){return window.RentalLeaseReminder(room);}
+      const lastTenantDay=ref('');
       const tenants = ref([]), loading = ref(false), loaded = ref(false), status = ref('正在讀取房間資料……');
       const overviewYears=ref([]),overviewMonths=ref([]),overviewYear=ref(0),overviewMonth=ref(0),periodLoading=ref(false);
       const billingRpc=(action,...args)=>new Promise((resolve,reject)=>RentalTransport('billing').script.run.withSuccessHandler(resolve).withFailureHandler(reject)[action](...args));
@@ -74,7 +75,7 @@
       const withName = computed(() => tenants.value.filter(t => t.name?.trim()).length);
       const filteredRooms = computed(() => {
         const needle = search.value.trim().toLocaleLowerCase();
-        return tenants.value.filter(t=>(roomFilter.value==='all'||(roomFilter.value==='vacant'?t.vacant===true:t.vacant!==true))&&(leaseFilter.value==='all'||!!leaseReminder(t))&&(!needle||[t.room,t.name].some(v=>String(v||'').toLocaleLowerCase().includes(needle))));
+        return tenants.value.filter(t=>(roomFilter.value==='all'||(roomFilter.value==='reserved'?!!t.upcomingLease:roomFilter.value==='vacant'?t.vacant===true:t.vacant!==true))&&(leaseFilter.value==='all'||!!leaseReminder(t))&&(!needle||[t.room,t.name,t.upcomingLease?.name].some(v=>String(v||'').toLocaleLowerCase().includes(needle))));
       });
       const readonlyTenant=computed(()=>filteredRooms.value.find(t=>t.room===selectedRoom.value)||filteredRooms.value[0]||null);
       const readonlyAccount=computed(()=>currentAccounts.value.find(a=>a.room===readonlyTenant.value?.room)||null);
@@ -89,7 +90,7 @@
         const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
         const validDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
         tenants.value = records.map(t => {
-          const occupancy=t.occupancy,card={...t,...(occupancy||{}),room:String(t.room)};
+          const occupancy=t.occupancy,card={...t,...(occupancy||{}),room:String(t.room),upcomingLease:window.RentalUpcomingLease?.(t,today)||null};
           // The saved effective lease dates are current; occupancy snapshots may predate a renewal.
           // Keep current occupant/rent and future leases separate; never rewrite billing snapshots.
           if(occupancy&&!t.vacant&&!occupancy.vacant&&typeof t.name==='string'&&t.name.trim()&&t.name===occupancy.name&&
@@ -98,8 +99,15 @@
           }
           return card;
         });
-        loaded.value = true;
+        lastTenantDay.value=today;loaded.value = true;
       }
+      function refreshForDateChange(){
+        const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+        if(!lastTenantDay.value||lastTenantDay.value===today||document.hidden||editorBusy.value||loading.value||propertyBusy.value||propertyOpen.value||!propertyReady.value||!['rooms','overview'].includes(page.value))return;
+        loadOverview(); // Read current server occupancy; never create or update a bill.
+      }
+      let dayRefreshTimer;
+      onBeforeUnmount(()=>{window.clearInterval(dayRefreshTimer);window.removeEventListener('focus',refreshForDateChange);document.removeEventListener('visibilitychange',refreshForDateChange);});
       async function loadOverview() {
         if (!roomSetup.value?.confirmed || loading.value || editorBusy.value) return;
         accountsReady.value=false;loading.value = true; status.value = '正在讀取房間資料……';
@@ -130,13 +138,13 @@
         history.replaceState(null, '', url.pathname + url.search);
       }
       watch(page,async value=>{await nextTick();if(value!=='tenants'&&tenantDialog.value?.open){if(typeof tenantDialog.value.close==='function')tenantDialog.value.close();else tenantDialog.value.removeAttribute('open');}if(value==='tenants'&&tenantDialog.value&&!tenantDialog.value.open)typeof tenantDialog.value.showModal==='function'?tenantDialog.value.showModal():tenantDialog.value.setAttribute('open','');});
-      onMounted(() => {window.addEventListener('rental-open-deposits',event=>{navigate('deposits',event.detail?.room||'');});if(page.value==='tenants')nextTick(()=>{if(tenantDialog.value&&!tenantDialog.value.open){if(typeof tenantDialog.value.showModal==='function')tenantDialog.value.showModal();else tenantDialog.value.setAttribute('open','');}});
+      onMounted(() => {dayRefreshTimer=window.setInterval(refreshForDateChange,60000);window.addEventListener('focus',refreshForDateChange);document.addEventListener('visibilitychange',refreshForDateChange);window.addEventListener('rental-open-deposits',event=>{navigate('deposits',event.detail?.room||'');});if(page.value==='tenants')nextTick(()=>{if(tenantDialog.value&&!tenantDialog.value.open){if(typeof tenantDialog.value.showModal==='function')tenantDialog.value.showModal();else tenantDialog.value.setAttribute('open','');}});
         loadWorkspaceLogo();
         loadProperties().then(()=>{if(propertyReady.value&&['overview','rooms','tenants'].includes(page.value))loadOverview();});
         window.addEventListener('beforeunload', event => { if (editorBusy.value) { event.preventDefault(); event.returnValue = ''; } });
       });
       return {pageIcon,warmPiePath,receiptLabelStyle,billingHeading,readonlyMode,readonlyTab,selectReadonlyRoom,readonlyTenant,readonlyAccount,billingStartRoom,openRoomAccounts,settingsPropertyId,settingsRoom,editingProperty,editingRoom, settingsSection,openSettings,toggleSettings,billingStartView,reportSection,openReport,overviewYears,overviewMonths,overviewYear,overviewMonth,periodLoading,changeOverviewYear,loadOverviewAccounts,roomFilter,leaseFilter,theme,setTheme,tenantDialog,billingEditor,expenseEditor,closeTenant,openMeters,openExpense,accountsReady,pendingAccounts,expiringRooms,receiptSummary,verifiedCount,applicableCount,meterProgress,workspaceLogo,logoDraft,logoReady,logoBusy,logoReview,logoMessage,loadWorkspaceLogo,chooseWorkspaceLogo,saveWorkspaceLogo,roomLoading,roomSetup,roomStep,roomMessage,newRoom,newRoomType,roomAction,loadRoomSetup,manageProperty,saveRoom,reviewRooms,confirmRooms,leaseReminder,propertyCompatible,propertyReady,propertyBusy,propertyOpen,propertyError,properties,propertyRevision,workspaceName,workspaceDraft,newPropertyName,newPropertyFolder,propertyDelete,propertyEpoch,activeProperty,loadProperties,switchProperty,saveProperty,access:RentalAccess.state, currentAccounts,roomPayment, paymentPeriod, page, nav, title, subtitles, tenants, search, selectedRoom, editorBusy, navigationMessage, loading, loaded, status,
-        money, vacantRooms, totalRent, missingRent, withContract, withName, filteredRooms, acceptTenants, loadOverview, navigate };
+        refreshForDateChange,money, vacantRooms, totalRent, missingRent, withContract, withName, filteredRooms, acceptTenants, loadOverview, navigate };
     }
   });
   app.config.errorHandler = () => { document.getElementById('workspace-error').hidden = false; };

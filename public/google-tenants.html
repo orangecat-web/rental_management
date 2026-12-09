@@ -487,6 +487,13 @@
 
       function leaseReminder(room){if(room.vacant||!/^\d{4}-\d{2}-\d{2}$/.test(room.endDate||''))return null;const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const start=new Date(today+'T00:00:00Z'),end=new Date(room.endDate+'T00:00:00Z');if(!Number.isFinite(+end))return null;if(end<start)return {level:'expired',text:'已到期，請辦理續約'};const plus=n=>{const d=new Date(start);const day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);const max=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,max));return d;};if(end<=plus(1))return {level:'urgent',text:'一個月內到期，請確認續約'};if(end<=plus(3))return {level:'soon',text:'三個月內到期'};return null;}
       window.RentalLeaseReminder=leaseReminder;
+      // Saved future lease details are visible without treating the tenant as already occupying.
+      window.RentalUpcomingLease=function(tenant,today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())){
+        const valid=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+        if(!tenant||typeof tenant.name!=='string'||!tenant.name.trim()||!valid(tenant.startDate)||!valid(tenant.endDate)||tenant.startDate<=today||tenant.endDate<tenant.startDate)return null;
+        return {name:tenant.name,startDate:tenant.startDate,endDate:tenant.endDate};
+      };
+
       const app = createApp({
         components: { TenantField, TenantContract, RoomRepairHistory: window.RentalComponents?.repairs ? window.RentalComponents.repairs() : {template:'<p>請從更多查看修繕紀錄。</p>'} },
         setup() {
@@ -495,9 +502,10 @@
           const loadFailed = ref(false);
           const pendingSaves = ref(0);
           const status = ref('正在讀取 Google 試算表……');
-          const revision = ref(0);
+          const revision = ref(0),tenantReadDay=ref('');
           const selectedRoom = ref('');
           const activeTenant = computed(() => tenants.value.find(tenant => tenant.room === selectedRoom.value) || null);
+          const upcomingLease=computed(()=>window.RentalUpcomingLease(activeTenant.value));
           const rentFormat = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 2 });
           function rentText(value) {
             return value === null || value === undefined ? '尚未填寫' : 'NT$ ' + rentFormat.format(value);
@@ -658,6 +666,7 @@
                 return { ...tenant, room, identity: tenant.identity ?? (tenant.student === '是' ? '學生' : tenant.student === '否' ? '一般' : ''), contractLinks: tenant.contractLinks || [] };
               });
               tenants.value = checked;
+              tenantReadDay.value=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
               if (!checked.some(tenant => tenant.room === selectedRoom.value)) {
                 selectedRoom.value = checked[0]?.room || '';
               }
@@ -671,8 +680,16 @@
               loading.value = false;
             }
           }
+          function refreshTenantDate(){
+            const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+            if(!tenantReadDay.value||tenantReadDay.value===today||document.hidden||loading.value||pendingSaves.value||dirtyKeys.size||moveInPreview.value||duePreview.value||billingNamePreview.value||checkoutConfirm.value)return;
+            loadTenants();
+          }
+          let tenantDateTimer;
+          onMounted(()=>{tenantDateTimer=window.setInterval(refreshTenantDate,60000);window.addEventListener('focus',refreshTenantDate);document.addEventListener('visibilitychange',refreshTenantDate);});
+          onBeforeUnmount(()=>{window.clearInterval(tenantDateTimer);window.removeEventListener('focus',refreshTenantDate);document.removeEventListener('visibilitychange',refreshTenantDate);});
           onMounted(loadTenants);
-          return {contractKindDraft,duePreview,dueMonths,dueMessage,previewDueDates,syncDueDates,leaseReminder,moveInPreview,moveInMonths,moveInMessage,previewMoveIn,confirmMoveIn,rentFormat,renewalUrl,renewalMessage,createRenewal,billingNamePreview,selectedBillingNames,selectAllBillingNames,previewBillingNames,syncBillingNames,formatPhone,openCheckout,previewCheckout,checkoutPeriod,checkoutOptions,checkoutPreview,checkoutMessage,leaseYears,leaseTermMessage,changeLeaseYears,onDraft,resetAll,registerField,contacts,addContact,saveAll,checkoutConfirm,checkout,selectedRoom, activeTenant, selectRoom, rentText, tenants, loading, loadFailed, pendingSaves, dirtyKeys, status, revision,
+          return {contractKindDraft,upcomingLease,duePreview,dueMonths,dueMessage,previewDueDates,syncDueDates,leaseReminder,moveInPreview,moveInMonths,moveInMessage,previewMoveIn,confirmMoveIn,rentFormat,renewalUrl,renewalMessage,createRenewal,billingNamePreview,selectedBillingNames,selectAllBillingNames,previewBillingNames,syncBillingNames,formatPhone,openCheckout,previewCheckout,checkoutPeriod,checkoutOptions,checkoutPreview,checkoutMessage,leaseYears,leaseTermMessage,changeLeaseYears,onDraft,resetAll,registerField,contacts,addContact,saveAll,checkoutConfirm,checkout,selectedRoom, activeTenant, selectRoom, rentText, tenants, loading, loadFailed, pendingSaves, dirtyKeys, status, revision,
             basicFields, noteField, extraFields, extraGroups, guarantorFields, setDirty, startSave, finishSave, updateField, loadTenants };
         }
       });
