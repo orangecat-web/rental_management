@@ -273,3 +273,6 @@ body .rental-chart-tooltip p { color: inherit; font-family: inherit; font-size: 
 #app .report-chart-legend button i,#app .income-legend button i{width:12px;height:12px;border-radius:3px;flex-shrink:0}
 #app .report-chart-legend button[aria-pressed="false"],#app .income-legend button[aria-pressed="false"]{opacity:.5;text-decoration:line-through}
 #app .report-chart-legend button:focus-visible,#app .income-legend button:focus-visible{outline:2px solid var(--chart);outline-offset:2px}
+
+/* Keep clickable month labels on one line inside the twelve-month chart. */
+#app .rent-chart-grid .chart-column-caption button{white-space:nowrap;min-width:0;width:100%;min-height:32px;padding:4px 0;border:0;background:transparent;box-shadow:none;color:inherit;font:inherit;font-weight:700}
