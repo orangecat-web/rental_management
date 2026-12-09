@@ -267,3 +267,9 @@ body .rental-chart-tooltip p { color: inherit; font-family: inherit; font-size: 
 .bar-report-plot .chart-column-plot{cursor:pointer}
 .bar-report-plot .chart-column-plot:focus-visible{outline:2px solid var(--chart);outline-offset:2px}
 .bar-report-tooltip dl{margin:8px 0}.bar-report-tooltip dl>div{display:flex;justify-content:space-between;gap:16px}.bar-report-tooltip dd{margin:0;font-weight:700}
+
+/* Legend buttons change visible series only; hidden state stays obvious in both themes. */
+#app .report-chart-legend button,#app .income-legend button{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:6px 8px;border:1px solid transparent;border-radius:8px;background:transparent;box-shadow:none;color:var(--ink);font:inherit;cursor:pointer}
+#app .report-chart-legend button i,#app .income-legend button i{width:12px;height:12px;border-radius:3px;flex-shrink:0}
+#app .report-chart-legend button[aria-pressed="false"],#app .income-legend button[aria-pressed="false"]{opacity:.5;text-decoration:line-through}
+#app .report-chart-legend button:focus-visible,#app .income-legend button:focus-visible{outline:2px solid var(--chart);outline-offset:2px}
