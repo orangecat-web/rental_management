@@ -262,3 +262,8 @@ body .rental-chart-tooltip p { color: inherit; font-family: inherit; font-size: 
 }
 
 #app .rental-reports[data-section=electricity] .annual-lines .chart-unit { position: static; transform: none; width: auto; margin: 8px 0 0; }
+
+/* Shared line/bar tooltip treatment; the entire month column remains tappable. */
+.bar-report-plot .chart-column-plot{cursor:pointer}
+.bar-report-plot .chart-column-plot:focus-visible{outline:2px solid var(--chart);outline-offset:2px}
+.bar-report-tooltip dl{margin:8px 0}.bar-report-tooltip dl>div{display:flex;justify-content:space-between;gap:16px}.bar-report-tooltip dd{margin:0;font-weight:700}
