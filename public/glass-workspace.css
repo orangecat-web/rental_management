@@ -62,3 +62,13 @@ dialog.rental-photo-dialog{background:linear-gradient(125deg,#ffffff12,transpare
 #app .readonly-room-query{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:18px 0}#app .readonly-room-query>label{display:flex;align-items:center;gap:12px;flex:1;min-width:170px}#app .readonly-room-query select{flex:1;width:100%}#app .viewer-notice{background:var(--glass);border:1px solid var(--line);padding:12px 18px;border-radius:14px;color:var(--muted);font-size:16px}#app .readonly-account .readonly-period{display:none}
 @media(max-width:700px){#app .readonly-browser .room-grid{display:grid;grid-template-columns:1fr;max-height:290px;overflow:auto;gap:10px}#app .readonly-browser .room-card{width:100%;min-width:0;flex:none;min-height:78px;padding:12px 14px}#app .readonly-browser .room-top{flex-basis:65px;min-width:65px}#app .readonly-browser .room-card h3{font-size:17px;display:flex;flex-wrap:wrap;align-items:center;gap:4px}#app .readonly-browser .room-card .student-tag{margin-left:0}#app .readonly-room-query{gap:12px}#app .readonly-room-query>label{min-width:100%;flex-basis:100%;display:grid;grid-template-columns:60px minmax(0,1fr)}#app .readonly-room-detail>header{padding:0 0 12px}#app .readonly-room-detail>header dl>div{padding:5px 0}}
 #app .readonly-room-query>label{flex-direction:row}
+
+/* Shared receipt allocation calculator; deposits remain in their own ledger. */
+#app .payment-split{margin:16px 0;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--glass);min-width:0;font-size:16px}
+#app .payment-split p{overflow-wrap:anywhere}
+#app .payment-split-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#app .payment-split-fields label{display:grid;gap:8px;min-width:0}
+#app .payment-split-fields input{width:100%;min-width:0;box-sizing:border-box;font-size:16px}
+#app .payment-split .receipt-checkbox{display:flex;align-items:flex-start;gap:10px;font-size:16px}
+#app .payment-split .receipt-checkbox input{flex:none}
+@media(max-width:700px){#app .payment-split-fields{grid-template-columns:minmax(0,1fr)}#app .payment-split .batch-actions{display:flex;flex-wrap:wrap;gap:8px}}
