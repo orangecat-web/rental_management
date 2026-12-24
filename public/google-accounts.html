@@ -55,7 +55,7 @@ table[aria-label="每月帳務資料"]{min-width:1280px}.table-wrap .notice-link
 .reconciliation-dialog{position:fixed;width:min(1100px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);overflow:auto;margin:auto;padding:24px;border:1px solid #bdcdbc;border-radius:14px;background:#fff;color:#25352e;box-shadow:0 12px 48px #203c3333}.reconciliation-dialog::backdrop{background:#142b2466}.reconciliation-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:1px solid #dce3dc;padding-bottom:16px}.reconciliation-heading h2{font-size:24px;margin:0}.reconciliation-heading p{margin:8px 0 0}.reconciliation-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:24px}.reconciliation-evidence{border-right:1px solid #dce3dc;padding-right:24px}.reconciliation-evidence label{display:grid;gap:10px;margin-top:16px}.reconciliation-dialog .payment-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.reconciliation-wide{grid-column:1/-1}.reconciliation-dialog input,.reconciliation-dialog textarea,.reconciliation-dialog select{width:100%;min-width:0}.reconciliation-dialog .payment-selected{margin:20px 0;padding:16px;border:1px dashed #bdcdbc;border-radius:8px}.reconciliation-dialog .payment-selected article{display:grid;gap:12px}.reconciliation-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;margin-top:20px}.receipt-status{display:inline-block;white-space:nowrap;padding:6px 12px;border-radius:20px;background:#e6f0e3;color:#274f40}.receipt-status.pending{background:#fff2cc;color:#805019}.receipt-status.short{background:#fce5e5;color:#a42e2e}@media(max-width:700px){.reconciliation-dialog{padding:16px}.reconciliation-layout{grid-template-columns:minmax(0,1fr);gap:16px}.reconciliation-evidence{border-right:0;border-bottom:1px solid #dce3dc;padding:0 0 16px}.reconciliation-dialog .payment-fields{grid-template-columns:minmax(0,1fr)}.reconciliation-actions>button{flex:1 1 160px}}
 </style>
 <link rel="stylesheet" href="buttons.css">
-</head>
+<script src="payment-photo-upload.js"></script></head>
 <body>
 
   <h1>每月帳務</h1><section id="bridge-upgrade" hidden><p>沿用現有金鑰與 API 網址，更新 SiteBridge.gs 後，在管理部署作業選「新版本」再部署。</p><p><a href="downloads/SiteBridge.gs.txt" download>下載新版 SiteBridge.gs</a> · <a href="downloads/帳務串接更新步驟.txt" download>下載更新步驟</a></p><button type="button" onclick="location.reload()">更新完成，重新檢查</button></section>
@@ -216,6 +216,7 @@ table[aria-label="每月帳務資料"]{min-width:1280px}.table-wrap .notice-link
       });
       /** 所有讀寫仍透過原有 Apps Script 介面；沒有直接讀取公開試算表。 */
       const api = {
+        uploadEnabled: ref(false),
         drivePreview: !window.RentalDemo&&!!window.RentalAccess,
         meterPhotoReference: (...args) => rpc(r => r.getMeterPhotoReference(...args)),
         capabilities: () => rpc(r => r.getRentalSiteCapabilities()),
@@ -230,6 +231,8 @@ table[aria-label="每月帳務資料"]{min-width:1280px}.table-wrap .notice-link
         initialize: (year, month) => rpc(r => r.initializeMonthlyAccounts(year, month)),
         photos: (year, month) => rpc(r => r.getMonthlyPaymentPhotos(year, month)),
         selection: (...args) => rpc(r => r.getRoomPaymentPhotoSelection(...args)),
+        uploadState: (...args) => rpc(r => r.getRoomPaymentUploadState(...args)),
+        uploadPhotos: (...args) => rpc(r => r.uploadRoomPaymentPhotos(...args)),
         saveSelection: (...args) => rpc(r => r.saveRoomPaymentPhotoSelection(...args)),
         photo: (...args) => rpc(r => r.getPaymentPhoto(...args)),
         notice: (...args) => rpc(r => r.getRoomNoticeData(...args)),
@@ -603,7 +606,7 @@ table[aria-label="每月帳務資料"]{min-width:1280px}.table-wrap .notice-link
             status.value = '正在讀取年度帳務來源……';
             let ready = false;
             try {
-              if(window.RentalAccess&&!window.RentalDemo){let cap;try{cap=await api.capabilities();}catch{}annualMode.value=cap?.annualBilling===true;
+              if(window.RentalAccess&&!window.RentalDemo){let cap;try{cap=await api.capabilities();}catch{}api.uploadEnabled.value=cap?.paymentPhotoUpload===true;annualMode.value=cap?.annualBilling===true;
                 if(annualMode.value&&window.RentalAccess.canWrite){status.value='正在檢查並補齊本年度十二個月份……';try{await api.ensureAnnual(Number(taipeiToday().slice(0,4)));}catch(e){annualPreparationWarning.value=errorText(e);}}}
               const list = await api.years();
               if (!Array.isArray(list) || !list.every(value => Number.isInteger(value) && value >= 1000 && value <= 9999) ||

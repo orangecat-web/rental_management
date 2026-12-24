@@ -11,6 +11,7 @@ const { createApp, ref, reactive, computed, watch, onMounted, nextTick } = Vue;
       });
       /** 所有讀寫仍透過原有 Apps Script 介面；沒有直接讀取公開試算表。 */
       const api = {
+        uploadEnabled: ref(false),
         drivePreview: !window.RentalDemo&&!!window.RentalAccess,
         meterPhotoReference: (...args) => rpc(r => r.getMeterPhotoReference(...args)),
         capabilities: () => rpc(r => r.getRentalSiteCapabilities()),
@@ -25,6 +26,8 @@ const { createApp, ref, reactive, computed, watch, onMounted, nextTick } = Vue;
         initialize: (year, month) => rpc(r => r.initializeMonthlyAccounts(year, month)),
         photos: (year, month) => rpc(r => r.getMonthlyPaymentPhotos(year, month)),
         selection: (...args) => rpc(r => r.getRoomPaymentPhotoSelection(...args)),
+        uploadState: (...args) => rpc(r => r.getRoomPaymentUploadState(...args)),
+        uploadPhotos: (...args) => rpc(r => r.uploadRoomPaymentPhotos(...args)),
         saveSelection: (...args) => rpc(r => r.saveRoomPaymentPhotoSelection(...args)),
         photo: (...args) => rpc(r => r.getPaymentPhoto(...args)),
         notice: (...args) => rpc(r => r.getRoomNoticeData(...args)),
@@ -419,7 +422,7 @@ const { createApp, ref, reactive, computed, watch, onMounted, nextTick } = Vue;
             status.value = '正在讀取年度帳務來源……';
             let ready = false;
             try {
-              if(window.RentalAccess&&!window.RentalDemo){let cap;try{cap=await api.capabilities();}catch{}annualMode.value=cap?.annualBilling===true;
+              if(window.RentalAccess&&!window.RentalDemo){let cap;try{cap=await api.capabilities();}catch{}api.uploadEnabled.value=cap?.paymentPhotoUpload===true;annualMode.value=cap?.annualBilling===true;
                 if(annualMode.value&&window.RentalAccess.canWrite){status.value='正在檢查並補齊本年度十二個月份……';try{await api.ensureAnnual(Number(taipeiToday().slice(0,4)));}catch(e){annualPreparationWarning.value=errorText(e);}}}
               const list = await api.years();
               if (!Array.isArray(list) || !list.every(value => Number.isInteger(value) && value >= 1000 && value <= 9999) ||

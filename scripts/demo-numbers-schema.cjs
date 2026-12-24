@@ -1,5 +1,5 @@
 /** Public numerical snapshot allowlist. No people, free text, bank suffixes, URLs or file IDs. */
-const numeric=['rent','electricityFee','totalDue','netDue','arrears','creditApplied','effectivePaid','unpaid','overpaid','actualPaid','receiptTotal','receiptRecordedAmount','receiptSuggestedAmount','receiptDue','receiptDeposit','openingCredit'];
+const numeric=['rent','electricityFee','totalDue','netDue','arrears','creditApplied','effectivePaid','unpaid','overpaid','actualPaid','receiptTotal','receiptRecordedAmount','receiptSuggestedAmount','receiptDue','receiptDeposit','openingCredit','depositCash','depositOtherCash'];
 const meterNumeric=['previousReading','currentReading','usage','unitPrice','calculatedFee'];
 const dates=['dueDate','transferDate'],meterDates=['previousReadingDate','currentReadingDate'];
 const money=v=>v===null||typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1e12;
@@ -10,7 +10,8 @@ function account(row,year,month){
  if(!row||row.year!==year||row.month!==month||!room(row.room)||['rent','electricityFee','totalDue','netDue','effectivePaid'].some(k=>!Object.hasOwn(row,k)))throw Error('Invalid numeric account scope');
  const out={year,month,room:row.room,...pick(row,numeric),...pick(row,dates)};
  for(const k of numeric)if(Object.hasOwn(out,k)&&!money(out[k]))throw Error('Invalid numeric account field: '+k+' ('+typeof out[k]+')');for(const k of dates)if(Object.hasOwn(out,k)&&!(date(out[k])||k==='dueDate'&&/^(?:[1-9]|[12][0-9]|3[01])$/.test(out[k])))throw Error('Invalid numeric account date: '+k+' ('+typeof out[k]+', length '+String(out[k]).length+')');
- for(const k of ['historical','vacant','planned','receiptAmountReady','isReceived'])if(Object.hasOwn(row,k)){if(typeof row[k]!=='boolean')throw Error('Invalid account flag');out[k]=row[k];}
+ for(const k of ['historical','vacant','planned','receiptAmountReady','isReceived','depositSeparated'])if(Object.hasOwn(row,k)){if(typeof row[k]!=='boolean')throw Error('Invalid account flag');out[k]=row[k];}
+ if(Object.hasOwn(row,'depositCashVersion')){if(row.depositCashVersion!==1||typeof row.depositCash!=='number'||!money(row.depositCash))throw Error('Invalid deposit cash projection');out.depositCashVersion=1;}
  if(Object.hasOwn(row,'historySettlement')){if(!['settled','unknown','pending','unsettled','planned','not_applicable',''].includes(row.historySettlement))throw Error('Invalid settlement status');out.historySettlement=row.historySettlement;}
  if(Object.hasOwn(row,'occupantKey')){if(typeof row.occupantKey!=='string'||!/^[-\w]{43}$/.test(row.occupantKey))throw Error('Invalid anonymous identity');out.occupantKey=row.occupantKey;}
  if(Object.hasOwn(row,'receiptConfirmed')){if(!['是','否',''].includes(row.receiptConfirmed))throw Error('Invalid receipt confirmation');out.receiptConfirmed=row.receiptConfirmed;}
@@ -37,7 +38,7 @@ function depositWorkspace(d){
    if(Math.abs(other.reduce((n,o)=>n+o.amount,0)-q.otherSubtotal)>.005||Math.abs(e.subtotal+q.otherSubtotal-q.deductionTotal)>.005||Math.abs(q.deposit-q.deductionTotal-q.balance)>.005)throw Error('Invalid deposit total');
    settlement={date:q.date,rentMode:q.rentMode,electricityDisposition:q.electricityDisposition,electricity:pick(e,['previous','current','unitPrice','usage','subtotal']),other,...pick(q,['otherSubtotal','deductionTotal','deposit','balance','payoutType'])};
   }
-  const events=t.events.map(e=>{if(!['receive','opening','adjustment','payout','checkout','checkout_pending'].includes(e.kind)||!date(e.data?.date))throw Error('Invalid deposit event');const data=pick(e.data,['date','amount','deductionTotal']);if(['amount','deductionTotal'].some(k=>Object.hasOwn(data,k)&&(!money(data[k])||data[k]===null)))throw Error('Invalid deposit event amount');return {kind:e.kind,data};});
+  const events=t.events.map(e=>{if(!['receive','opening','adjustment','payout','checkout','checkout_pending','cash_confirmation'].includes(e.kind)||!date(e.data?.date))throw Error('Invalid deposit event');const data=pick(e.data,['date','amount','deductionTotal']);if(['amount','deductionTotal'].some(k=>Object.hasOwn(data,k)&&(!money(data[k])||data[k]===null)))throw Error('Invalid deposit event amount');return {kind:e.kind,data};});
   return {room:t.room,...pick(t,['active','received','depositKnown','pending']),settlement,...pick(t,['paid','balance']),events};
  });
  const legacy=d.legacy.map(v=>{if(!room(v.room)||!Number.isInteger(v.year)||v.year<1900||!Number.isInteger(v.month)||v.month<1||v.month>12||!money(v.expected)||v.expected===null||!money(v.confirmed))throw Error('Invalid legacy deposit');return pick(v,['room','year','month','expected','confirmed']);});

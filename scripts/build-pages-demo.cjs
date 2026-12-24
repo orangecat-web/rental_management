@@ -16,7 +16,7 @@ const assets = [
   'index.html', 'notice.html', 'style.css', 'buttons.css', 'workspace.css', 'native-editors.css',
   'tenant-vue.global.prod.js', 'access-session.js', 'workspace-transport.js',
   'native-tenant.js', 'native-billing.js', 'billing-transport.js',
-  'photo-preview.js', 'meter-worksheet.js', 'payment-worksheet.js', 'notice-renderer.js',
+  'photo-preview.js','payment-photo-upload.js', 'meter-worksheet.js', 'payment-worksheet.js', 'notice-renderer.js',
   'notice-zip.js', 'notice-batch.js', 'report-data.js', 'report-charts.js',
   'rental-reports.js', 'monthly-export.js', 'repairs.js', 'expenses.js','deposits.js','deposits.css', 'workspace.js',
   'appearance.js','glass-workspace.css','design-fidelity.css','detail-review.css','reports-review.css','typography.css','ui-review.css','warm-ab.css','workspace-button-legacy.css','ui-icons.svg','warm-ab-icons.svg','renewal-notice.js',
