@@ -1,3 +1,7 @@
+## 本輪：帳務押金顯示與獨立洗衣收入
+
+見 docs/MONTHLY_LAUNDRY_ACCOUNTS.md。保留本站獨立假個資／照片及原有後端邊界；收入由 getExpenses optional income 欄位啟用，未支援前不得編輯。本站發布狀態與完整包以固定交付入口為準。
+
 # Rent_Demo — Codex 接手文件
 
 ## 先讀

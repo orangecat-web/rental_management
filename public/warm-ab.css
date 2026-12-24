@@ -156,3 +156,11 @@
   :root[data-theme="warm"] #app[data-page="rooms"] .room-number { font-size: 35px; }
   :root[data-theme="warm"] #app[data-page="rooms"] .room-card .room-rent { font-size: 21px; }
 }
+
+/* Monthly accounts: detail spacing and narrow-screen cash metrics. */
+#app .account-list .account-form-row>td,#app .account-list .account-formula-row>td{padding-top:16px}
+#app .billing-metrics article{min-width:0}#app .billing-metrics strong{overflow-wrap:anywhere}
+#app .monthly-laundry-income{margin-top:24px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--glass)}
+#app .monthly-laundry-income label{display:grid;gap:8px;max-width:360px}#app .monthly-laundry-income input{width:100%;min-width:0}
+#app .monthly-laundry-income .batch-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
+@media(max-width:600px){#app .account-list{min-width:0!important;max-width:100%}#app .billing-metrics{grid-template-columns:1fr!important;display:grid}#app .billing-metrics article{padding:12px!important;border-right:0!important;border-bottom:1px solid var(--line)}#app .billing-metrics article:last-child{border-bottom:0}#app .billing-metrics strong{font-size:clamp(24px,7vw,34px)!important}}

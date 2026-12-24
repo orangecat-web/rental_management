@@ -15,7 +15,7 @@ const wait=async f=>{const start=Date.now();while(!f()){if(Date.now()-start>5000
  const receiptLink=d.querySelector('.payment-selected a');receiptLink.focus();receiptLink.click();await wait(()=>d.querySelector('dialog img'));assert.equal(paymentCalls,1);assert.equal(meterCalls+listCalls+selectionCalls+referenceCalls,0);assert.equal(d.querySelectorAll('img').length,1);assert.equal(d.querySelector('dialog').getAttribute('open'),'');
  close();assert.equal(d.querySelector('dialog'),null);assert.equal(d.activeElement,receiptLink);
  // Metadata buttons never fetch image bytes or create hidden images.
- button('讀取圖片連結清單').click();await wait(()=>d.querySelector('.payment-status').textContent.includes('已讀取 2 個'));assert.equal(paymentCalls,1);assert.equal(listCalls,1);assert.equal(selectionCalls,1);assert.equal(d.querySelectorAll('.payment-photo-grid a').length,2);assert.equal(d.querySelectorAll('img,iframe').length,0);
+ assert(!button('讀取圖片連結清單'));assert.equal(listCalls+selectionCalls,0);
  button('更新照片連結').click();await wait(()=>d.querySelector('.meter-batch-status').textContent.includes('照片連結處理完成'));assert.equal(referenceCalls,1);assert.equal(meterCalls,0);
  d.querySelector('.meter-row-photo a').click();await wait(()=>d.querySelector('dialog img'));assert.equal(meterCalls,1);assert.equal(paymentCalls,1);d.querySelector('dialog').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));assert(!d.querySelector('dialog'));
  // Date mismatch never displays the wrong cycle's photo.
