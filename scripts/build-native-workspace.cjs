@@ -57,7 +57,7 @@ for (const [kind, file] of [['tenant','google-tenants.html'], ['billing','google
     const tableWrapEnd=template.indexOf('</div>',tableEnd)+6;
     if(cashStart<0||tableStart<cashStart||tableEnd<8)throw Error('Billing layout boundaries changed');
     const legacySummary=template.slice(cashStart,tableStart);
-    template=template.slice(0,cashStart)+require('./native-layouts.cjs').billing()+`<details v-if="billingView==='accounts'" class="legacy-cash-equation"><summary>查看整月對帳計算與差額說明</summary>${legacySummary}</details>`+template.slice(tableWrapEnd);
+    template=template.slice(0,cashStart)+require('./native-layouts.cjs').billing()+`<details v-if="accountsReady&&billingView==='accounts'" class="legacy-cash-equation"><summary>查看整月對帳計算與差額說明</summary>${legacySummary}</details>`+template.slice(tableWrapEnd);
     const mainStatus='<p id="status" class="status"';if(!template.includes(mainStatus))throw Error('Billing status boundary changed');
     template=template.replace(mainStatus,mainStatus+' :class="{\'status-quiet\':status.includes(\'已讀取\')&&!/(失敗|待核對|尚未|錯誤|未完成)/.test(status)}"');
     template=`<div :class="{'billing-accounts-view':billingView==='accounts'}">${template}</div>`;
