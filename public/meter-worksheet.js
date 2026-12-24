@@ -3,6 +3,7 @@ window.RentalComponents ||= {};
 window.RentalComponents.meterWorksheet = function (api) {
   const { ref, computed, watch, nextTick, onBeforeUnmount } = Vue;
   return {
+    components:{MeterPhotoUpload:RentalComponents.paymentPhotoUpload?.(api,{kind:'meter'})||{template:'<span></span>'}},
     props: { accounts: Array, year: Number, month: Number, blocked: Boolean, noticeUrl: Function },
     emits: ['dirty-change','busy-change','field-saved','reconciled','refresh-request'],
     template: `
@@ -15,7 +16,7 @@ window.RentalComponents.meterWorksheet = function (api) {
       <div class="meter-previous"><strong>{{format(entry.previousReading)}} 度</strong><span>{{entry.previousDate||'前期日期待補'}}</span></div>
       <label class="meter-current"><span>本期電表</span><input type="number" step="any" :min="entry.previousReading??0" v-model="entry.draft" :disabled="historical||locked||entry.previousReading===null||entry.billingApplicable===false" @input="entry.conflict=false;entry.message=''" :aria-label="entry.room+' 房本期電表'" :placeholder="entry.billingApplicable===false?'不需填寫':'待抄表'"><span>原紀錄：{{format(entry.savedReading)}} 度</span><span v-if="commonDate!==entry.savedDate">已儲存抄表日：{{entry.savedDate||'未填寫'}}</span></label>
       <div class="meter-amount"><strong>{{entry.billingApplicable===false?'本期不計用電':usage(entry)===null?'本期用電：待計算':format(usage(entry))+' 度'}}</strong><span>電費 NT$ {{entry.billingApplicable===false?'0':usage(entry)===null?'—':format(usage(entry)*5)}}</span></div>
-      <div class="meter-row-photo"><div class="meter-photo-actions"><a v-if="entry.savedDate&&(!commonDate||commonDate===entry.savedDate)" :href="entry.driveLink||'#'" @click.prevent="openPhoto(entry)" :aria-label="entry.room+' 房開啟本期電表照片'">本期電表照片</a><p v-else>請先儲存抄表日期</p><div v-if="noticeUrl" class="meter-notice"><a v-if="entry.billingApplicable!==false&&!dirty&&!reviewRequired&&!locked" class="notice-link" :href="noticeUrl({room:entry.room,year,month})" target="_blank" rel="noopener noreferrer" :aria-label="month+' 月 '+entry.room+' 房電費通知預覽'">預覽電費通知</a><p v-else-if="entry.billingApplicable!==false">儲存核對後可預覽通知</p></div></div></div>
+      <div class="meter-row-photo"><meter-photo-upload :year="year" :month="month" :room="entry.room" :reading-date="entry.savedDate" :blocked="locked||dirty||reviewRequired||!entry.savedDate||!!(commonDate&&commonDate!==entry.savedDate)" @busy-change="uploadBusy=$event" @dirty-change="uploadDraft=$event" @uploaded="meterUploaded(entry,$event)"></meter-photo-upload><div class="meter-photo-actions"><a v-if="entry.savedDate&&(!commonDate||commonDate===entry.savedDate)" :href="entry.driveLink||'#'" @click.prevent="openPhoto(entry)" :aria-label="entry.room+' 房開啟本期電表照片'">本期電表照片</a><p v-else>請先儲存抄表日期</p><div v-if="noticeUrl" class="meter-notice"><a v-if="entry.billingApplicable!==false&&!dirty&&!reviewRequired&&!locked" class="notice-link" :href="noticeUrl({room:entry.room,year,month})" target="_blank" rel="noopener noreferrer" :aria-label="month+' 月 '+entry.room+' 房電費通知預覽'">預覽電費通知</a><p v-else-if="entry.billingApplicable!==false">儲存核對後可預覽通知</p></div></div></div>
       <div v-if="entry.conflict||entry.billingApplicable===false||readingError(entry)||entry.message||entry.photoMessage" class="meter-row-alerts"><p v-if="entry.conflict" class="meter-field-error">試算表已有其他修改，請還原此房或重新核對。</p><p v-if="entry.billingApplicable===false" class="meter-sheet-hint">{{entry.billingMessage}}</p><p v-if="readingError(entry)" class="meter-field-error">{{readingError(entry)}}</p><p v-if="entry.message" class="meter-row-message" role="status">{{entry.message}}</p><span v-if="entry.photoMessage" class="meter-photo-message">{{entry.photoMessage}}</span><button v-if="entry.conflict" @click="restoreEntry(entry)" :disabled="locked">還原此房</button></div>
     </article>
   </div>
@@ -23,6 +24,7 @@ window.RentalComponents.meterWorksheet = function (api) {
   <p class="meter-sheet-hint">單月既有住戶計費；雙月、新入住當月及空房免電費。缺值不當 0。照片點擊才載入。</p>
 </section>`,
     setup(props, { emit }) {
+      const uploadBusy=ref(false),uploadDraft=ref(false);
       const meterMode=ref('batch'),selectedMeterRoom=ref('');
       const preview=window.RentalPhotoPreview.create();
       onBeforeUnmount(()=>preview.close());
@@ -33,13 +35,13 @@ window.RentalComponents.meterWorksheet = function (api) {
       const minDate = computed(()=>props.year+'-'+String(props.month).padStart(2,'0')+'-01');
       const maxDate = computed(()=>props.year+'-'+String(props.month).padStart(2,'0')+'-'+new Date(props.year,props.month,0).getDate());
       const validDate = computed(()=>/^\d{4}-\d{2}-\d{2}$/.test(commonDate.value) && Number.isFinite(Date.parse(commonDate.value+'T00:00:00Z')) && new Date(commonDate.value+'T00:00:00Z').toISOString().slice(0,10)===commonDate.value);
-      const locked = computed(()=>props.blocked || working.value || photoBusy.value);
+      const locked = computed(()=>props.blocked || working.value || photoBusy.value || uploadBusy.value);
       const rawDraft = entry => entry.draft === '' ? null : Number(entry.draft);
       const readingDirty = entry => String(entry.draft ?? '') !== String(entry.savedReading ?? '');
       const dateDirty = entry => entry.billingApplicable!==false && commonDate.value !== initialDate && commonDate.value !== entry.savedDate;
       const dirty = computed(()=>entries.value.some(e=>readingDirty(e)||dateDirty(e)));
-      watch(dirty, value=>emit('dirty-change',value),{immediate:true});
-      watch(()=>working.value||photoBusy.value,value=>emit('busy-change',value),{immediate:true});
+      watch([dirty,uploadDraft],()=>emit('dirty-change',dirty.value||uploadDraft.value),{immediate:true});
+      watch(()=>working.value||photoBusy.value||uploadBusy.value,value=>emit('busy-change',value),{immediate:true});
       function sync(records) {
         const period=props.year+'-'+props.month, fresh=period!==currentPeriod;
         const old=new Map(fresh?[]:entries.value.map(e=>[e.room,e]));
@@ -124,6 +126,7 @@ window.RentalComponents.meterWorksheet = function (api) {
         async function worker(){while(index<queue.length){const e=queue[index++];e.driveLink='';try{await reference(e);found++;}catch(error){e.photoMessage='連結讀取失敗：'+error.message;failed++;}finally{completed++;status.value='連結讀取中：'+completed+' / '+queue.length+' 間';}}}
         try{await Promise.all([worker(),worker()]);status.value='照片連結處理完成：'+queue.length+' 間，取得 '+found+' 個連結'+(failed?'，'+failed+' 間尚無有效連結':'')+'；未下載圖片內容。';}finally{photoBusy.value=false;}
       }
+      async function meterUploaded(entry,result){entry.driveLink='';entry.photoDate='';await loadPhotos();status.value=entry.room+' 房電表照片已上傳並配對；日期、度數與電費保持原值。';}
       function openPhoto(entry){
         if(locked.value)return;
         const date=entry.savedDate,year=props.year,month=props.month;
@@ -136,7 +139,7 @@ window.RentalComponents.meterWorksheet = function (api) {
       }
       async function applyDateAndPhotos(){if(await persist('date')){await nextTick();await loadPhotos()}}
       const visibleEntries=computed(()=>meterMode.value==='batch'?entries.value:entries.value.filter(e=>e.room===(selectedMeterRoom.value||entries.value[0]?.room)));
-      return {meterMode,selectedMeterRoom,visibleEntries,openPhoto,historical,entries,commonDate,status,working,photoBusy,reviewRequired,minDate,maxDate,validDate,locked,dirty,format,usage,readingError,acknowledgeDate,restoreEntry,restore,reconcile,saveAll,applyDateAndPhotos,loadPhotos};
+      return {uploadBusy,uploadDraft,meterUploaded,meterMode,selectedMeterRoom,visibleEntries,openPhoto,historical,entries,commonDate,status,working,photoBusy,reviewRequired,minDate,maxDate,validDate,locked,dirty,format,usage,readingError,acknowledgeDate,restoreEntry,restore,reconcile,saveAll,applyDateAndPhotos,loadPhotos};
     }
   };
 };

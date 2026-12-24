@@ -217,6 +217,9 @@ table[aria-label="每月帳務資料"]{min-width:1280px}.table-wrap .notice-link
       /** 所有讀寫仍透過原有 Apps Script 介面；沒有直接讀取公開試算表。 */
       const api = {
         uploadEnabled: ref(false),
+        meterUploadEnabled: ref(false),
+        meterUploadState: (...args) => rpc(r => r.getRoomMeterUploadState(...args)),
+        uploadMeterPhoto: (...args) => rpc(r => r.uploadRoomMeterPhoto(...args)),
         drivePreview: !window.RentalDemo&&!!window.RentalAccess,
         meterPhotoReference: (...args) => rpc(r => r.getMeterPhotoReference(...args)),
         capabilities: () => rpc(r => r.getRentalSiteCapabilities()),
@@ -606,7 +609,7 @@ table[aria-label="每月帳務資料"]{min-width:1280px}.table-wrap .notice-link
             status.value = '正在讀取年度帳務來源……';
             let ready = false;
             try {
-              if(window.RentalAccess&&!window.RentalDemo){let cap;try{cap=await api.capabilities();}catch{}api.uploadEnabled.value=cap?.paymentPhotoUpload===true;annualMode.value=cap?.annualBilling===true;
+              if(window.RentalAccess&&!window.RentalDemo){let cap;try{cap=await api.capabilities();}catch{}api.uploadEnabled.value=cap?.paymentPhotoUpload===true;api.meterUploadEnabled.value=cap?.meterPhotoUpload===true;annualMode.value=cap?.annualBilling===true;
                 if(annualMode.value&&window.RentalAccess.canWrite){status.value='正在檢查並補齊本年度十二個月份……';try{await api.ensureAnnual(Number(taipeiToday().slice(0,4)));}catch(e){annualPreparationWarning.value=errorText(e);}}}
               const list = await api.years();
               if (!Array.isArray(list) || !list.every(value => Number.isInteger(value) && value >= 1000 && value <= 9999) ||
